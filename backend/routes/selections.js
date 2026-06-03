@@ -59,4 +59,14 @@ router.put('/:id/reject', authRequired, requireRole('teacher'), (req, res) => {
   res.json({ success: true });
 });
 
+// DELETE /api/selections/:id - 取消选题（学生）
+router.delete('/:id', authRequired, requireRole('student'), (req, res) => {
+  const sel = db.prepare('SELECT * FROM topic_selections WHERE id = ? AND student_id = ?').get(req.params.id, req.user.id);
+  if (!sel) return res.status(404).json({ error: '选题记录不存在' });
+  if (sel.status === 'confirmed') return res.status(400).json({ error: '已确认的选题无法取消，请联系导师' });
+  
+  db.prepare('DELETE FROM topic_selections WHERE id = ?').run(req.params.id);
+  res.json({ success: true, message: '选题已取消' });
+});
+
 export default router;

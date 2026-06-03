@@ -23,13 +23,14 @@ export function TopicList() {
 
   const isStudent = user?.role === 'student';
   const isTeacher = user?.role === 'teacher';
-  const isAdmin = user?.role === 'admin' || user?.role === 'dept_head';
+  const isAdmin = user?.role === 'admin' || user?.role === 'dept_head' || user?.role === 'teaching_secretary' || user?.role === 'major_leader';
 
   const fetchTopics = () => {
     setLoading(true);
     const params: Record<string, string> = { page: String(page), limit: '10' };
     if (tab === 'mine' && isTeacher) params.teacher_id = String(user!.id);
     if (tab === 'pending' && isAdmin) params.status = 'pending';
+    if (tab === 'my_selections' && isStudent) params.my_selections = '1';
     if (search) params.search = search;
     topicsApi.list(params)
       .then(res => { setTopics(res.topics); setTotal(res.total); })
@@ -38,7 +39,7 @@ export function TopicList() {
   };
 
   const fetchSelections = () => {
-    if (isTeacher || isAdmin) {
+    if (isTeacher || isAdmin || isStudent) {
       selectionsApi.list().then(setSelections).catch(() => {});
     }
   };
@@ -78,6 +79,15 @@ export function TopicList() {
     try {
       await selectionsApi.confirm(selectionId);
       setMessage('已确认该学生选题');
+      fetchSelections();
+      fetchTopics();
+    } catch (err: any) { setMessage(err.message); }
+  };
+
+  const handleCancelSelection = async (selectionId: number) => {
+    try {
+      await selectionsApi.cancel(selectionId);
+      setMessage('已取消选题，可以重新选择课题');
       fetchSelections();
       fetchTopics();
     } catch (err: any) { setMessage(err.message); }
@@ -226,11 +236,49 @@ export function TopicList() {
 
                   <div className="flex items-center gap-2 shrink-0">
                     {/* Student actions */}
-                    {isStudent && topic.status === 'approved' && (
-                      <button onClick={() => handleSelect(topic.id)} className="px-4 py-1.5 bg-primary text-white text-xs font-bold hover:bg-primary-container transition-colors">
-                        选择此课题
-                      </button>
-                    )}
+                    {isStudent && topic.status === 'approved' && (() => {
+                      const mySelection = selections.find(s => s.topic_id === topic.id && s.student_id === user?.id);
+                      const hasOtherSelection = selections.some(s => s.student_id === user?.id && s.topic_id !== topic.id);
+                      const isFull = (topic.selected_count || 0) >= (topic.max_students || 1);
+                      
+                      if (mySelection) {
+                        return (
+                          <div className="flex items-center gap-2">
+                            <span className="px-3 py-1.5 bg-primary/10 text-primary text-xs font-bold flex items-center gap-1">
+                              <CheckCircle className="w-3 h-3" /> 
+                              {mySelection.status === 'confirmed' ? '已确认' : '待确认'}
+                            </span>
+                            {mySelection.status !== 'confirmed' && (
+                              <button 
+                                onClick={() => handleCancelSelection(mySelection.id)} 
+                                className="px-3 py-1.5 border border-outline-variant text-on-surface-variant text-xs hover:bg-surface-container transition-colors"
+                              >
+                                取消
+                              </button>
+                            )}
+                          </div>
+                        );
+                      }
+                      if (hasOtherSelection) {
+                        return (
+                          <span className="px-3 py-1.5 bg-surface-container text-on-surface-variant text-xs flex items-center gap-1">
+                            <Clock className="w-3 h-3" /> 已选其他课题
+                          </span>
+                        );
+                      }
+                      if (isFull) {
+                        return (
+                          <span className="px-3 py-1.5 bg-surface-container text-on-surface-variant text-xs">
+                            名额已满
+                          </span>
+                        );
+                      }
+                      return (
+                        <button onClick={() => handleSelect(topic.id)} className="px-4 py-1.5 bg-primary text-white text-xs font-bold hover:bg-primary-container transition-colors">
+                          选择此课题
+                        </button>
+                      );
+                    })()}
                     {isStudent && topic.status === 'pending' && (
                       <span className="text-xs text-on-surface-variant flex items-center gap-1">
                         <Clock className="w-3 h-3" /> 审核中

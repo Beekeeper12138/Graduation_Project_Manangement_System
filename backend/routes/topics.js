@@ -6,12 +6,17 @@ const router = Router();
 
 // GET /api/topics - 课题列表
 router.get('/', authRequired, (req, res) => {
-  const { field, type, status, page = 1, limit = 20 } = req.query;
+  const { field, type, status, teacher_id, my_selections, page = 1, limit = 20 } = req.query;
   let sql = `SELECT t.*, u.real_name as teacher_name FROM topics t JOIN users u ON t.teacher_id = u.id WHERE 1=1`;
   const params = [];
   if (field) { sql += ' AND t.field = ?'; params.push(field); }
   if (type) { sql += ' AND t.type = ?'; params.push(type); }
   if (status) { sql += ' AND t.status = ?'; params.push(status); }
+  if (teacher_id) { sql += ' AND t.teacher_id = ?'; params.push(Number(teacher_id)); }
+  if (my_selections && req.user.role === 'student') {
+    sql += ' AND t.id IN (SELECT topic_id FROM topic_selections WHERE student_id = ?)';
+    params.push(req.user.id);
+  }
 
   const countSql = sql.replace(/SELECT.*FROM/, 'SELECT COUNT(*) as total FROM');
   const total = db.prepare(countSql).get(...params)?.total || 0;
@@ -60,7 +65,7 @@ router.delete('/:id', authRequired, requireRole('teacher', 'admin'), (req, res) 
 });
 
 // PUT /api/topics/:id/review - 审核课题
-router.put('/:id/review', authRequired, requireRole('admin', 'dept_head'), (req, res) => {
+router.put('/:id/review', authRequired, requireRole('admin', 'dept_head', 'teaching_secretary', 'major_leader'), (req, res) => {
   const { status, reject_reason } = req.body;
   if (!['approved', 'rejected'].includes(status)) return res.status(400).json({ error: '状态无效' });
   db.prepare('UPDATE topics SET status=?, reject_reason=? WHERE id=?').run(status, reject_reason || '', req.params.id);

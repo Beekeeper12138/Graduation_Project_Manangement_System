@@ -75,4 +75,73 @@ router.get('/stats', authRequired, adminOnly, (req, res) => {
   res.json({ usersByRole, topicsByStatus, totalTheses, totalDefenses });
 });
 
+import ExcelJS from 'exceljs';
+
+// POST /api/admin/users/import — bulk import users via file
+router.post('/users/import', authRequired, adminOnly, async (req, res) => {
+  try {
+    const accounts = req.body.accounts || [];
+    const insert = db.prepare(
+      `INSERT OR IGNORE INTO users (username, password_hash, real_name, role, department, student_id, phone, account_status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'active')`
+    );
+    let imported = 0;
+    let skipped = 0;
+    const errors = [];
+    
+    accounts.forEach((row, index) => {
+      if (!row.username || !row.real_name || !row.role) {
+        errors.push(`第${index + 1}行：缺少必填字段`);
+        skipped++;
+        return;
+      }
+      const result = insert.run(row.username, bcrypt.hashSync(row.password || '123456', 10), row.real_name, row.role, row.department || '', row.student_id || '', row.phone || '');
+      if (result.changes > 0) imported++;
+      else skipped++;
+    });
+    
+    res.json({ imported, skipped, errors });
+  } catch (error) {
+    res.status(500).json({ error: '导入失败: ' + error.message });
+  }
+});
+
+// GET /api/admin/users/export — export users as Excel
+router.get('/users/export', authRequired, adminOnly, async (req, res) => {
+  try {
+    const rows = db.prepare(
+      "SELECT username, real_name, role, department, student_id, phone FROM users ORDER BY role, department, real_name"
+    ).all();
+    
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet('users');
+    sheet.columns = [
+      { header: '用户名', key: 'username' },
+      { header: '姓名', key: 'real_name' },
+      { header: '角色', key: 'role' },
+      { header: '院系', key: 'department' },
+      { header: '学号', key: 'student_id' },
+      { header: '电话', key: 'phone' },
+    ];
+    rows.forEach((r) => sheet.addRow(r));
+    
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="users-${new Date().toISOString().slice(0,10)}.xlsx"`);
+    const buffer = await workbook.xlsx.writeBuffer();
+    res.send(Buffer.from(buffer));
+  } catch (error) {
+    res.status(500).json({ error: '导出失败: ' + error.message });
+  }
+});
+
+// GET /api/admin/import-jobs — get import job history
+router.get('/import-jobs', authRequired, adminOnly, (req, res) => {
+  const rows = db.prepare(
+    `SELECT l.*, u.real_name as operator_name FROM secretary_operation_logs l
+     LEFT JOIN users u ON l.operator_id = u.id
+     WHERE l.action LIKE '%导入%' ORDER BY l.created_at DESC LIMIT 20`
+  ).all();
+  res.json(rows);
+});
+
 export default router;

@@ -18,6 +18,13 @@ router.post('/login', (req, res) => {
   if (!bcrypt.compareSync(password, user.password_hash)) {
     return res.status(401).json({ error: '账号或密码错误' });
   }
+  if (user.account_status === 'inactive') {
+    return res.status(403).json({ error: '账号已停用，请联系教学秘书或管理员' });
+  }
+  if (user.account_status === 'locked') {
+    return res.status(403).json({ error: user.locked_reason || '账号已锁定，请联系教学秘书或管理员' });
+  }
+  db.prepare('UPDATE users SET last_login=CURRENT_TIMESTAMP WHERE id=?').run(user.id);
   const { password_hash, ...safeUser } = user;
   const token = generateToken(user);
   res.json({ token, user: safeUser });

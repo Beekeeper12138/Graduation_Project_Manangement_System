@@ -16,11 +16,14 @@ export function initDB() {
       username TEXT UNIQUE NOT NULL,
       password_hash TEXT NOT NULL,
       real_name TEXT NOT NULL,
-      role TEXT NOT NULL CHECK(role IN ('student','teacher','admin','dept_head','reviewer')),
+      role TEXT NOT NULL CHECK(role IN ('student','teacher','admin','dept_head','reviewer','teaching_secretary','defense_recorder','major_leader','teaching_dean')),
       department TEXT DEFAULT '',
       student_id TEXT DEFAULT '',
       phone TEXT DEFAULT '',
       avatar TEXT DEFAULT '',
+      account_status TEXT DEFAULT 'active' CHECK(account_status IN ('active','inactive','locked')),
+      last_login DATETIME,
+      locked_reason TEXT DEFAULT '',
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     );
 
@@ -151,7 +154,120 @@ export function initDB() {
       is_read INTEGER DEFAULT 0,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     );
+
+    CREATE TABLE IF NOT EXISTS college_timeline_nodes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      node_key TEXT NOT NULL,
+      node_name TEXT NOT NULL,
+      scope_type TEXT DEFAULT 'college' CHECK(scope_type IN ('college','major','student')),
+      scope_value TEXT DEFAULT '',
+      start_date TEXT NOT NULL,
+      end_date TEXT NOT NULL,
+      adjusted_by INTEGER REFERENCES users(id),
+      adjustment_reason TEXT DEFAULT '',
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS secretary_operation_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      operator_id INTEGER REFERENCES users(id),
+      action TEXT NOT NULL,
+      target_type TEXT DEFAULT '',
+      target_id TEXT DEFAULT '',
+      detail TEXT DEFAULT '',
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS grade_adjustment_requests (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      grade_id INTEGER REFERENCES grades(id),
+      student_id INTEGER REFERENCES users(id),
+      current_score REAL DEFAULT 0,
+      requested_score REAL DEFAULT 0,
+      reason TEXT DEFAULT '',
+      status TEXT DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected')),
+      requested_by INTEGER REFERENCES users(id),
+      reviewed_by INTEGER REFERENCES users(id),
+      review_comment TEXT DEFAULT '',
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS material_change_requests (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      requester_id INTEGER REFERENCES users(id),
+      student_id INTEGER REFERENCES users(id),
+      material_type TEXT NOT NULL,
+      reason TEXT DEFAULT '',
+      status TEXT DEFAULT 'pending' CHECK(status IN ('pending','processing','approved','rejected')),
+      handler_id INTEGER REFERENCES users(id),
+      handler_comment TEXT DEFAULT '',
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS exception_cases (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      case_type TEXT NOT NULL,
+      title TEXT NOT NULL,
+      description TEXT DEFAULT '',
+      related_student_id INTEGER REFERENCES users(id),
+      status TEXT DEFAULT 'open' CHECK(status IN ('open','processing','resolved')),
+      handler_id INTEGER REFERENCES users(id),
+      resolution TEXT DEFAULT '',
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
   `);
+
+  ensureColumn('users', 'account_status', "TEXT DEFAULT 'active' CHECK(account_status IN ('active','inactive','locked'))");
+  ensureColumn('users', 'last_login', 'DATETIME');
+  ensureColumn('users', 'locked_reason', "TEXT DEFAULT ''");
+  ensureUserRoleSchema();
+}
+
+function ensureColumn(table, column, definition) {
+  const columns = db.prepare(`PRAGMA table_info(${table})`).all();
+  if (!columns.some((c) => c.name === column)) {
+    db.prepare(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`).run();
+  }
+}
+
+function ensureUserRoleSchema() {
+  const schema = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'").get()?.sql || '';
+  if (schema.includes('teaching_secretary')) return;
+
+  db.pragma('foreign_keys = OFF');
+  try {
+    db.exec(`
+      BEGIN;
+        CREATE TABLE users_new (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          username TEXT UNIQUE NOT NULL,
+          password_hash TEXT NOT NULL,
+          real_name TEXT NOT NULL,
+          role TEXT NOT NULL CHECK(role IN ('student','teacher','admin','dept_head','reviewer','teaching_secretary','defense_recorder','major_leader','teaching_dean')),
+          department TEXT DEFAULT '',
+          student_id TEXT DEFAULT '',
+          phone TEXT DEFAULT '',
+          avatar TEXT DEFAULT '',
+          account_status TEXT DEFAULT 'active' CHECK(account_status IN ('active','inactive','locked')),
+          last_login DATETIME,
+          locked_reason TEXT DEFAULT '',
+          created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        );
+        INSERT INTO users_new (id, username, password_hash, real_name, role, department, student_id, phone, avatar, account_status, last_login, locked_reason, created_at)
+        SELECT id, username, password_hash, real_name, role, department, student_id, phone, avatar,
+          COALESCE(account_status, 'active'), last_login, COALESCE(locked_reason, ''), created_at
+        FROM users;
+        DROP TABLE users;
+        ALTER TABLE users_new RENAME TO users;
+      COMMIT;
+    `);
+  } catch (error) {
+    db.exec('ROLLBACK;');
+    throw error;
+  } finally {
+    db.pragma('foreign_keys = ON');
+  }
 }
 
 export function seedData() {
@@ -172,6 +288,8 @@ export function seedData() {
   insertUser.run('zhao', hash('123456'), '赵副教授', 'teacher', '计算机科学与工程学院');
   insertUser.run('liu', hash('123456'), '刘老师', 'reviewer', '计算机科学与工程学院');
   insertUser.run('director', hash('123456'), '系主任', 'dept_head', '计算机科学与工程学院');
+insertUser.run('secretary', hash('123456'), '教学秘书', 'teaching_secretary', '教务处');
+insertUser.run('dean', hash('123456'), '教学院长', 'teaching_dean', '教务处');
   insertUser.run('student1', hash('123456'), '张明远', 'student', '计算机科学与工程学院');
   insertUser.run('student2', hash('123456'), '李思涵', 'student', '计算机科学与工程学院');
   insertUser.run('student3', hash('123456'), '王梦琪', 'student', '计算机科学与工程学院');
