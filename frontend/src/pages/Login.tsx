@@ -9,7 +9,7 @@ type Mode = 'login' | 'register' | 'forgot';
 
 export function Login() {
   const [mode, setMode] = useState<Mode>('login');
-  const [role, setRole] = useState<'student' | 'teacher' | 'admin'>('student');
+  const [role, setRole] = useState<'student' | 'teacher' | 'admin' | 'teaching_secretary' | 'teaching_dean' | 'major_leader'>('student');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [realName, setRealName] = useState('');
@@ -23,6 +23,8 @@ export function Login() {
   React.useEffect(() => {
     if (!authLoading && user) {
       if (user.role === 'student') navigate('/student-dashboard', { replace: true });
+      else if (user.role === 'teaching_dean') navigate('/teaching-dean', { replace: true });
+      else if (user.role === 'major_leader') navigate('/major-leader', { replace: true });
       else navigate('/dashboard', { replace: true });
     }
   }, [authLoading]);
@@ -45,6 +47,8 @@ export function Login() {
     try {
       const loggedInUser = await login(username, password);
       if (loggedInUser.role === 'student') navigate('/student-dashboard', { replace: true });
+      else if (loggedInUser.role === 'teaching_dean') navigate('/teaching-dean', { replace: true });
+      else if (loggedInUser.role === 'major_leader') navigate('/major-leader', { replace: true });
       else navigate('/dashboard', { replace: true });
     } catch (err: any) {
       setError(err.message || '登录失败');
@@ -81,7 +85,7 @@ export function Login() {
       return (
         <>
           <div className="flex border-b border-outline-variant mb-8">
-            {(['student', 'teacher', 'admin'] as const).map(r => (
+            {(['student', 'teacher', 'admin', 'teaching_secretary', 'teaching_dean', 'major_leader'] as const).map(r => (
               <button
                 key={r}
                 onClick={() => setRole(r)}
@@ -90,9 +94,9 @@ export function Login() {
                   role === r ? 'text-primary border-b-2 border-primary' : 'text-on-surface-variant hover:text-primary'
                 )}
               >
-                {r === 'student' ? '学生' : r === 'teacher' ? '教师' : '管理员'}
+                {r === 'student' ? '学生' : r === 'teacher' ? '教师' : r === 'teaching_secretary' ? '教学秘书' : r === 'teaching_dean' ? '教学院长' : r === 'major_leader' ? '专业负责人' : '管理员'}
                 <span className="block text-[10px] uppercase opacity-70 group-hover:opacity-100 mt-1">
-                  {r === 'student' ? 'Student' : r === 'teacher' ? 'Teacher' : 'Admin'}
+                  {r === 'student' ? 'Student' : r === 'teacher' ? 'Teacher' : r === 'teaching_secretary' ? 'Secretary' : r === 'teaching_dean' ? 'Dean' : r === 'major_leader' ? 'Major Leader' : 'Admin'}
                 </span>
               </button>
             ))}
@@ -153,7 +157,7 @@ export function Login() {
           </button>
 
           <div className="flex border-b border-outline-variant mb-8">
-            {(['student', 'teacher'] as const).map(r => (
+            {(['student', 'teacher', 'teaching_secretary', 'teaching_dean', 'major_leader'] as const).map(r => (
               <button
                 key={r}
                 onClick={() => setRole(r)}
@@ -162,7 +166,7 @@ export function Login() {
                   role === r ? 'text-primary border-b-2 border-primary' : 'text-on-surface-variant hover:text-primary'
                 )}
               >
-                {r === 'student' ? '学生注册' : '教师注册'}
+                {r === 'student' ? '学生注册' : r === 'teacher' ? '教师注册' : r === 'teaching_secretary' ? '教学秘书注册' : r === 'teaching_dean' ? '教学院长注册' : '专业负责人注册'}
               </button>
             ))}
           </div>
@@ -175,7 +179,7 @@ export function Login() {
                 <input
                   type="text" required value={username}
                   onChange={e => setUsername(e.target.value)}
-                  placeholder={role === 'student' ? '学号' : '教工号'}
+                  placeholder={role === 'student' ? '学号' : role === 'teacher' ? '教工号' : role === 'teaching_secretary' ? '工号或用户名' : role === 'teaching_dean' ? '工号或用户名' : '工号或用户名'}
                   className="w-full bg-transparent border-0 border-b border-outline-variant pl-8 pb-2 pt-2 focus:ring-0 focus:border-primary transition-all text-on-surface placeholder:text-outline/50"
                 />
               </div>

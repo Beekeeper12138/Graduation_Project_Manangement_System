@@ -16,6 +16,10 @@ import { ArchiveRecord } from './pages/ArchiveRecord';
 import { ProcessManagement } from './pages/ProcessManagement';
 import { TaskBook } from './pages/TaskBook';
 import { AdminPanel } from './pages/AdminPanel';
+import { TeachingSecretaryPanel } from './pages/TeachingSecretaryPanel';
+import { TeachingDeanPanel } from './pages/TeachingDeanPanel';
+import { MajorLeaderPanel } from './pages/MajorLeaderPanel';
+import { ForeignTranslation } from './pages/ForeignTranslation';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
@@ -34,7 +38,7 @@ function AdminRoute({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   if (loading) return <div className="min-h-screen flex items-center justify-center bg-surface"><div className="text-primary text-lg font-serif">加载中...</div></div>;
   if (!user) return <Navigate to="/login" replace />;
-  if (user.role !== 'admin' && user.role !== 'dept_head') return <Navigate to="/dashboard" replace />;
+  if (user.role !== 'admin' && user.role !== 'dept_head' && user.role !== 'teaching_secretary' && user.role !== 'teaching_dean' && user.role !== 'major_leader') return <Navigate to="/dashboard" replace />;
   return <>{children}</>;
 }
 
@@ -59,6 +63,10 @@ export default function App() {
         <Route path="/notifications" element={<NotificationCenter />} />
         <Route path="/profile" element={<AcademicProfile />} />
         <Route path="/admin" element={<AdminRoute><AdminPanel /></AdminRoute>} />
+        <Route path="/teaching-secretary" element={<AdminRoute><TeachingSecretaryPanel /></AdminRoute>} />
+        <Route path="/teaching-dean" element={<AdminRoute><TeachingDeanPanel /></AdminRoute>} />
+        <Route path="/major-leader" element={<AdminRoute><MajorLeaderPanel /></AdminRoute>} />
+        <Route path="/foreign-translation" element={<ForeignTranslation />} />
       </Route>
     </Routes>
   );

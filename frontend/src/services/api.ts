@@ -21,7 +21,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     headers['Authorization'] = `Bearer ${authToken}`;
   }
 
-  const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  const res = await fetch(`${API_BASE}${path}`, { ...options, headers});
 
   if (res.status === 401) {
     setToken(null);
@@ -81,6 +81,7 @@ export const selectionsApi = {
   list: () => get<import('../types').TopicSelection[]>('/selections'),
   confirm: (id: number) => put(`/selections/${id}/confirm`),
   reject: (id: number) => put(`/selections/${id}/reject`),
+  cancel: (id: number) => del(`/selections/${id}`),
 };
 
 // Task Books
@@ -149,6 +150,115 @@ export const archivesApi = {
 export const statisticsApi = {
   dashboard: () => get<import('../types').DashboardData>('/statistics/dashboard'),
   grades: () => get<{ distribution: Record<string, number>; grades: import('../types').Grade[] }>('/statistics/grades'),
+};
+
+// Teaching Secretary
+export const teachingSecretaryApi = {
+  overview: () => get<import('../types').SecretaryOverview>('/teaching-secretary/overview'),
+  accounts: () => get<import('../types').User[]>('/teaching-secretary/accounts'),
+  createAccount: (data: Partial<import('../types').User> & { password: string }) => post<import('../types').User>('/teaching-secretary/accounts', data),
+  updateAccount: (id: number, data: Partial<import('../types').User> & { password?: string }) => put<import('../types').User>(`/teaching-secretary/accounts/${id}`, data),
+  importAccounts: (accounts: Array<Record<string, string>>) => post<{ imported: number; message: string }>('/teaching-secretary/accounts/import', { accounts }),
+  timeline: () => get<import('../types').TimelineNode[]>('/teaching-secretary/timeline'),
+  updateTimeline: (id: number, data: Partial<import('../types').TimelineNode>) => put<import('../types').TimelineNode>(`/teaching-secretary/timeline/${id}`, data),
+  warnings: () => get<Array<import('../types').TimelineNode & { daysLeft: number; level: string }>>('/teaching-secretary/warnings'),
+  remind: (data: { node_name?: string; user_ids?: number[] }) => post<{ reminded: number }>('/teaching-secretary/warnings/remind', data),
+  grades: () => get<Array<import('../types').Grade & { weighted_score: number; weighted_grade: string; department: string }>>('/teaching-secretary/grades'),
+  publishAllGrades: () => post<{ published: number }>('/teaching-secretary/grades/publish-all'),
+  createGradeAdjustment: (data: { grade_id: number; requested_score: number; reason: string }) => post('/teaching-secretary/grade-adjustments', data),
+  requests: () => get<{ gradeAdjustments: any[]; materialChanges: any[]; exceptions: any[] }>('/teaching-secretary/requests'),
+  createMaterialRequest: (data: { student_id: number; material_type: string; reason: string }) => post('/teaching-secretary/material-requests', data),
+  createException: (data: { case_type: string; title: string; description?: string; related_student_id?: number }) => post('/teaching-secretary/exceptions', data),
+  exportRows: (type: string) => get<{ type: string; generated_at: string; rows: any[] }>(`/teaching-secretary/exports/${type}`),
+  exportXlsx: async (type: string) => {
+    const headers: Record<string, string> = {};
+    if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+    const res = await fetch(`${API_BASE}/teaching-secretary/exports/${type}?format=xlsx`, { headers });
+    if (!res.ok) {
+      const data = await res.json();
+      throw new Error(data.error || '导出失败');
+    }
+    const blob = await res.blob();
+    return blob;
+  },
+  logs: () => get<any[]>('/teaching-secretary/logs'),
+};
+
+// Admin
+export const adminApi = {
+  importUsers: async (file: File) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    const headers: Record<string, string> = {};
+    if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+    const res = await fetch(`${API_BASE}/admin/users/import`, { method: 'POST', body: formData, headers });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || '导入失败');
+    return data as { imported: number; skipped: number; errors?: string[] };
+  },
+  exportUsers: async () => {
+    const headers: Record<string, string> = {};
+    if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+    const res = await fetch(`${API_BASE}/admin/users/export`, { headers });
+    if (!res.ok) {
+      const data = await res.json();
+      throw new Error(data.error || '导出失败');
+    }
+    const blob = await res.blob();
+    return blob;
+  },
+  getImportJobs: () => get<any[]>('/admin/import-jobs'),
+};
+
+// Teaching Dean
+export const teachingDeanApi = {
+  overview: () => get<any>('/teaching-dean/overview'),
+  topics: () => get<any[]>('/teaching-dean/topics'),
+  approveTopic: (id: number, data: { approved: boolean }) => post(`/teaching-dean/topics/${id}/approve`, data),
+  progress: () => get<any[]>('/teaching-dean/progress'),
+  defense: () => get<any>('/teaching-dean/defense'),
+  excellent: () => get<any[]>('/teaching-dean/excellent'),
+  approveExcellent: (id: number, data: { type: 'thesis' | 'teacher'; approved: boolean }) => post(`/teaching-dean/excellent/${id}/approve`, data),
+  statistics: () => get<any>('/teaching-dean/statistics'),
+  archives: () => get<any[]>('/teaching-dean/archives'),
+  exceptions: () => get<any[]>('/teaching-dean/exceptions'),
+  handleException: (id: number, data: { action: 'approve' | 'reject' }) => post(`/teaching-dean/exceptions/${id}/handle`, data),
+  exportRows: (type: string) => get<{ type: string; generated_at: string; rows: any[] }>(`/teaching-dean/exports/${type}`),
+  exportXlsx: async (type: string) => {
+    const headers: Record<string, string> = {};
+    if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+    const res = await fetch(`${API_BASE}/teaching-dean/exports/${type}?format=xlsx`, { headers });
+    if (!res.ok) {
+      const data = await res.json();
+      throw new Error(data.error || '导出失败');
+    }
+    const blob = await res.blob();
+    return blob;
+  },
+};
+
+// Secretary API alias for backward compatibility
+export const secretaryApi = {
+  getArchives: (params?: Record<string, string>) => {
+    const qs = params ? '?' + new URLSearchParams(params).toString() : '';
+    return get<any[]>(`/archives${qs}`);
+  },
+  getCollegeOverview: () => get<any>('/teaching-secretary/overview'),
+  getAlerts: () => get<any>('/teaching-secretary/warnings'),
+  getGradesSummary: () => get<any>('/teaching-secretary/grades'),
+  publishGrades: (ids: number[]) => post('/teaching-secretary/grades/publish', { ids }),
+  getQualityReport: () => get<any>('/statistics/grades'),
+  getTeacherWorkload: () => get<any[]>('/teaching-secretary/workload'),
+  listSpecialCases: () => get<any[]>('/teaching-secretary/exceptions'),
+  createSpecialCase: (data: { type: string; description: string; topic_id?: number; student_id?: number }) => 
+    post('/teaching-secretary/exceptions', { case_type: data.type, title: data.type, description: data.description, related_student_id: data.student_id }),
+  updateSpecialCase: (id: number, data: { status: string }) => 
+    put(`/teaching-secretary/exceptions/${id}`, { status: data.status }),
+  listTimeNodes: () => get<any[]>('/teaching-secretary/timeline'),
+  createTimeNode: (data: { node_name: string; node_key: string; start_date: string; end_date: string; is_college_wide: boolean }) =>
+    post('/teaching-secretary/timeline', { node_key: data.node_key, node_name: data.node_name, start_date: data.start_date, end_date: data.end_date, scope_type: data.is_college_wide ? 'college' : 'major' }),
+  updateTimeNode: (id: number, data: { start_date: string; end_date: string }) =>
+    put(`/teaching-secretary/timeline/${id}`, data),
 };
 
 // Upload

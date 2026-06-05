@@ -2,12 +2,58 @@ export interface User {
   id: number;
   username: string;
   real_name: string;
-  role: 'student' | 'teacher' | 'admin' | 'dept_head' | 'reviewer';
+  role: 'student' | 'teacher' | 'admin' | 'dept_head' | 'reviewer' | 'teaching_secretary' | 'defense_recorder' | 'major_leader' | 'teaching_dean';
   department: string;
   student_id: string;
   phone: string;
   avatar: string;
+  account_status?: 'active' | 'inactive' | 'locked';
+  last_login?: string;
+  locked_reason?: string;
   created_at: string;
+}
+
+export interface TimelineNode {
+  id: number;
+  node_key: string;
+  node_name: string;
+  scope_type: 'college' | 'major' | 'student';
+  scope_value: string;
+  start_date: string;
+  end_date: string;
+  adjustment_reason: string;
+  updated_at: string;
+}
+
+export interface SecretaryOverview {
+  metrics: {
+    totalStudents: number;
+    totalTeachers: number;
+    activeAccounts: number;
+    lockedAccounts: number;
+  };
+  progress: Array<{ name: string; value: number; count: number }>;
+  materialStatus: Array<{ material: string; submitted: number; approved: number; pending: number }>;
+  gradeDistribution: Record<string, number>;
+  goodRate: number;
+  teacherWorkload: Array<{
+    id: number;
+    real_name: string;
+    department: string;
+    student_count: number;
+    pass_rate: number;
+    excellent_rate: number;
+    evaluation_rate: number;
+  }>;
+  inspectionTasks: Array<{
+    id: number;
+    student_id: number;
+    student_name: string;
+    title: string;
+    plagiarism_rate: number;
+    status: string;
+    created_at: string;
+  }>;
 }
 
 export interface Topic {

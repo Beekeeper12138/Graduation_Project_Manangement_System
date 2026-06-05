@@ -16,6 +16,7 @@ export function GradeStatistics() {
   const isStudent = user?.role === 'student';
   const isTeacher = user?.role === 'teacher';
   const isAdmin = user?.role === 'admin' || user?.role === 'dept_head';
+  const isSecretary = user?.role === 'teaching_secretary';
 
   useEffect(() => {
     statisticsApi.grades().then(res => {
@@ -59,8 +60,28 @@ export function GradeStatistics() {
     try {
       await gradesApi.publish(id);
       setMessage('成绩已发布');
+      // 立即更新本地状态
+      setGrades(grades.map(g => g.id === id ? { ...g, published: 1 } : g));
       statisticsApi.grades().then(res => { setGrades(res.grades || []); setDistribution(res.distribution || {}); });
     } catch (err: any) { setMessage(err.message); }
+  };
+
+  const handleBatchPublish = async () => {
+    const unpublishedIds = grades.filter(g => g.published !== 1).map(g => g.id!);
+    if (unpublishedIds.length === 0) {
+      setMessage('没有需要发布的成绩');
+      return;
+    }
+    try {
+      // 批量发布所有未发布的成绩
+      await Promise.all(unpublishedIds.map(id => gradesApi.publish(id)));
+      setMessage(`已成功发布 ${unpublishedIds.length} 条成绩`);
+      // 立即更新本地状态
+      setGrades(grades.map(g => ({ ...g, published: 1 })));
+      statisticsApi.grades().then(res => { setGrades(res.grades || []); setDistribution(res.distribution || {}); });
+    } catch (err: any) {
+      setMessage('批量发布失败: ' + err.message);
+    }
   };
 
   // Student's personal grade display
@@ -152,8 +173,8 @@ export function GradeStatistics() {
         </div>
       )}
 
-      {/* TEACHER / ADMIN VIEW */}
-      {(isTeacher || isAdmin) && (
+      {/* TEACHER / ADMIN / SECRETARY VIEW */}
+      {(isTeacher || isAdmin || isSecretary) && (
         <div className="flex flex-col lg:flex-row gap-16">
           {/* Grade distribution chart */}
           <div className="flex-[3]">
@@ -223,11 +244,8 @@ export function GradeStatistics() {
                   <Edit3 className="w-4 h-4" /> 录入成绩
                 </button>
               )}
-              {isAdmin && grades.filter(g => g.published !== 1).length > 0 && (
-                <button onClick={() => {
-                  const unpublished = grades.find(g => g.published !== 1);
-                  if (unpublished) handlePublish(unpublished.id!);
-                }}
+              {(isAdmin || isSecretary) && grades.filter(g => g.published !== 1).length > 0 && (
+                <button onClick={handleBatchPublish}
                   className="flex items-center gap-2 w-full px-4 py-2.5 border border-primary text-primary text-sm font-medium hover:bg-primary/5 transition-colors">
                   <Send className="w-4 h-4" /> 批量发布成绩
                 </button>
@@ -273,7 +291,7 @@ export function GradeStatistics() {
       )}
 
       {/* Grade list table */}
-      {(isTeacher || isAdmin) && grades.length > 0 && (
+      {(isTeacher || isAdmin || isSecretary) && grades.length > 0 && (
         <div className="border-t border-outline-variant pt-8">
           <h3 className="text-lg font-serif font-bold text-on-surface mb-4">成绩明细</h3>
           <div className="border border-outline-variant overflow-x-auto">

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
-import { Bell, Search, LayoutDashboard, FileText, CheckSquare, GraduationCap, History, Layers, LogOut, BookOpen, Users, Shield, TrendingUp, ClipboardList, PenTool, Calendar } from 'lucide-react';
+import { Bell, Search, LayoutDashboard, FileText, CheckSquare, GraduationCap, History, Layers, LogOut, BookOpen, Users, Shield, TrendingUp, ClipboardList, Calendar, CalendarClock, Award, Globe } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { useAuth } from '../../contexts/AuthContext';
 
@@ -9,6 +9,7 @@ const studentNav = [
   { icon: Layers, label: '选题大厅', path: '/topics' },
   { icon: ClipboardList, label: '任务书', path: '/task-book' },
   { icon: FileText, label: '开题报告', path: '/opening-report' },
+  { icon: Globe, label: '外文翻译', path: '/foreign-translation' },
   { icon: CheckSquare, label: '过程汇报', path: '/midterm' },
   { icon: BookOpen, label: '论文提交', path: '/thesis' },
   { icon: Calendar, label: '答辩安排', path: '/defense' },
@@ -21,6 +22,7 @@ const teacherNav = [
   { icon: Layers, label: '课题管理', path: '/topics' },
   { icon: ClipboardList, label: '任务书', path: '/task-book' },
   { icon: FileText, label: '开题审阅', path: '/opening-report' },
+  { icon: Globe, label: '外文翻译', path: '/foreign-translation' },
   { icon: CheckSquare, label: '过程检查', path: '/midterm' },
   { icon: BookOpen, label: '论文评阅', path: '/thesis' },
   { icon: Calendar, label: '答辩管理', path: '/defense' },
@@ -32,9 +34,37 @@ const adminNav = [
   { icon: LayoutDashboard, label: '管理看板', path: '/dashboard' },
   { icon: Layers, label: '课题审核', path: '/topics' },
   { icon: Users, label: '系统管理', path: '/admin' },
+  { icon: CalendarClock, label: '教学秘书', path: '/teaching-secretary' },
+  { icon: Award, label: '教学院长', path: '/teaching-dean' },
   { icon: CheckSquare, label: '过程管理', path: '/process' },
   { icon: Calendar, label: '答辩安排', path: '/defense' },
   { icon: TrendingUp, label: '成绩发布', path: '/grades' },
+  { icon: History, label: '归档记录', path: '/archive' },
+  { icon: Shield, label: '通知中心', path: '/notifications' },
+];
+
+const teachingSecretaryNav = [
+  { icon: LayoutDashboard, label: '管理看板', path: '/dashboard' },
+  { icon: Layers, label: '课题审核', path: '/topics' },
+  { icon: CalendarClock, label: '教学秘书', path: '/teaching-secretary' },
+  { icon: CheckSquare, label: '过程管理', path: '/process' },
+  { icon: Calendar, label: '答辩安排', path: '/defense' },
+  { icon: TrendingUp, label: '成绩发布', path: '/grades' },
+  { icon: History, label: '归档记录', path: '/archive' },
+  { icon: Shield, label: '通知中心', path: '/notifications' },
+];
+
+const teachingDeanNav = [
+  { icon: LayoutDashboard, label: '管理看板', path: '/dashboard' },
+  { icon: Award, label: '教学院长', path: '/teaching-dean' },
+  { icon: History, label: '归档记录', path: '/archive' },
+  { icon: Shield, label: '通知中心', path: '/notifications' },
+];
+
+const majorLeaderNav = [
+  { icon: LayoutDashboard, label: '管理看板', path: '/dashboard' },
+  { icon: Award, label: '专业负责人', path: '/major-leader' },
+  { icon: Globe, label: '外文翻译', path: '/foreign-translation' },
   { icon: History, label: '归档记录', path: '/archive' },
   { icon: Shield, label: '通知中心', path: '/notifications' },
 ];
@@ -45,6 +75,9 @@ export function AppLayout() {
   const { user, logout } = useAuth();
 
   const navItems = user?.role === 'student' ? studentNav :
+                   user?.role === 'teaching_dean' ? teachingDeanNav :
+                   user?.role === 'major_leader' ? majorLeaderNav :
+                   user?.role === 'teaching_secretary' ? teachingSecretaryNav :
                    user?.role === 'admin' || user?.role === 'dept_head' ? adminNav :
                    teacherNav;
 
@@ -53,7 +86,11 @@ export function AppLayout() {
   const roleLabel = user?.role === 'student' ? '学生' :
                     user?.role === 'teacher' ? '教师' :
                     user?.role === 'admin' ? '管理员' :
-                    user?.role === 'dept_head' ? '系主任' : '';
+                    user?.role === 'dept_head' ? '系主任' :
+                    user?.role === 'teaching_secretary' ? '教学秘书' :
+                    user?.role === 'teaching_dean' ? '教学院长' :
+                    user?.role === 'major_leader' ? '专业负责人' :
+                    user?.role === 'defense_recorder' ? '答辩录入员' : '';
 
   const handleLogout = () => {
     logout();

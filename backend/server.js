@@ -17,6 +17,8 @@ import archiveRoutes from './routes/archives.js';
 import statisticsRoutes from './routes/statistics.js';
 import uploadRoutes from './routes/upload.js';
 import adminRoutes from './routes/admin.js';
+import teachingSecretaryRoutes from './routes/teachingSecretary.js';
+import teachingDeanRoutes from './routes/teachingDean.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -46,6 +48,12 @@ app.use('/api/archives', archiveRoutes);
 app.use('/api/statistics', statisticsRoutes);
 app.use('/api/upload', uploadRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/teaching-secretary', teachingSecretaryRoutes);
+app.use('/api/teaching-dean', teachingDeanRoutes);
+
+app.get('/api/health', (req, res) => {
+  res.json({ status: 'ok', message: 'Server is running' });
+});
 
 // Error handler
 app.use((err, req, res, next) => {

@@ -61,6 +61,14 @@ export function NotificationCenter() {
       <div className="relative">
         <div className="hidden lg:block absolute left-1/2 -translate-x-1/2 h-full w-px bg-gradient-to-b from-primary via-academic-gold to-transparent opacity-30"></div>
 
+        {notifs.length === 0 && (
+          <div className="py-20 text-center">
+            <MessageSquare className="w-16 h-16 text-outline-variant mx-auto mb-4" strokeWidth={1} />
+            <p className="text-lg text-on-surface-variant font-serif">暂无通知</p>
+            <p className="text-sm text-outline mt-2">当有新的系统消息时，会在这里显示</p>
+          </div>
+        )}
+
         {today.length > 0 && (
           <section className="mb-32 relative">
             <div className="flex justify-center mb-16 relative z-10">
