@@ -13,10 +13,10 @@ router.post('/login', (req, res) => {
   }
   const user = db.prepare('SELECT * FROM users WHERE username = ?').get(username);
   if (!user) {
-    return res.status(401).json({ error: '账号或密码错误' });
+    return res.status(401).json({ error: '账号不存在' });
   }
   if (!bcrypt.compareSync(password, user.password_hash)) {
-    return res.status(401).json({ error: '账号或密码错误' });
+    return res.status(401).json({ error: '密码错误' });
   }
   if (user.account_status === 'inactive') {
     return res.status(403).json({ error: '账号已停用，请联系教学秘书或管理员' });

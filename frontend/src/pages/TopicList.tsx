@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Search, Plus, BarChart3, CheckCircle, XCircle, Clock, FileText, UserPlus, Filter } from 'lucide-react';
+import { Search, Plus, BarChart3, CheckCircle, XCircle, Clock, FileText, UserPlus, Filter, Edit3, UserCheck, Users } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, PieChart, Pie } from 'recharts';
 import { topicsApi, selectionsApi } from '../services/api';
@@ -20,6 +20,12 @@ export function TopicList() {
   const [form, setForm] = useState({ title: '', description: '', field: '', type: '', max_students: 1 });
   const [rejectReason, setRejectReason] = useState('');
   const [rejectingId, setRejectingId] = useState<number | null>(null);
+  const [selfProposedForm, setSelfProposedForm] = useState({ title: '', description: '', field: '', teacher_id: '' });
+  const [showSelfProposed, setShowSelfProposed] = useState(false);
+  const [assignmentMode, setAssignmentMode] = useState<'open' | 'blind' | 'assigned'>('open');
+  const [coTeacherId, setCoTeacherId] = useState<number | undefined>(undefined);
+  const [assignStudentId, setAssignStudentId] = useState<{ topicId: number; value: string }>({ topicId: 0, value: '' });
+  const [modifyRequest, setModifyRequest] = useState<{ topicId: number; reason: string }>({ topicId: 0, reason: '' });
 
   const isStudent = user?.role === 'student';
   const isTeacher = user?.role === 'teacher';
@@ -49,10 +55,56 @@ export function TopicList() {
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await topicsApi.create(form);
+      await topicsApi.create({ ...form, assignment_mode: assignmentMode, co_teacher_id: coTeacherId });
       setMessage('课题申报成功，等待审核');
       setShowForm(false);
       setForm({ title: '', description: '', field: '', type: '', max_students: 1 });
+      setAssignmentMode('open');
+      setCoTeacherId(undefined);
+      fetchTopics();
+    } catch (err: any) { setMessage(err.message); }
+  };
+
+  const handleSelfProposed = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await topicsApi.selfProposed({
+        title: selfProposedForm.title,
+        description: selfProposedForm.description,
+        field: selfProposedForm.field,
+        teacher_id: selfProposedForm.teacher_id ? Number(selfProposedForm.teacher_id) : undefined,
+      });
+      setMessage('自拟课题已提交，等待教师审核');
+      setShowSelfProposed(false);
+      setSelfProposedForm({ title: '', description: '', field: '', teacher_id: '' });
+      fetchTopics();
+    } catch (err: any) { setMessage(err.message); }
+  };
+
+  const handleSetMode = async (id: number, mode: 'open' | 'blind' | 'assigned') => {
+    try {
+      await topicsApi.setMode(id, mode);
+      setMessage('选题模式已更新');
+      fetchTopics();
+    } catch (err: any) { setMessage(err.message); }
+  };
+
+  const handleAssignStudent = async (topicId: number) => {
+    if (!assignStudentId.value) { setMessage('请输入学生ID'); return; }
+    try {
+      await topicsApi.assign(topicId, Number(assignStudentId.value));
+      setMessage('学生已分配');
+      setAssignStudentId({ topicId: 0, value: '' });
+      fetchTopics();
+    } catch (err: any) { setMessage(err.message); }
+  };
+
+  const handleModifyRequest = async (topicId: number) => {
+    if (!modifyRequest.reason) { setMessage('请填写修改理由'); return; }
+    try {
+      await topicsApi.modifyRequest(topicId, modifyRequest.reason);
+      setMessage('修改申请已提交');
+      setModifyRequest({ topicId: 0, reason: '' });
       fetchTopics();
     } catch (err: any) { setMessage(err.message); }
   };
@@ -143,6 +195,11 @@ export function TopicList() {
               <Plus className="w-4 h-4" />申报新题
             </button>
           )}
+          {isStudent && (
+            <button onClick={() => setShowSelfProposed(!showSelfProposed)} className="flex items-center gap-2 px-5 py-2 border border-outline-variant text-on-surface-variant text-sm font-medium hover:bg-surface-container transition-colors">
+              <Edit3 className="w-4 h-4" />自拟课题
+            </button>
+          )}
         </div>
       </div>
 
@@ -162,9 +219,35 @@ export function TopicList() {
             <input value={form.field} onChange={e => setForm({...form, field: e.target.value})} placeholder="研究方向 (如: 人工智能)" className="bg-surface border-b border-outline-variant px-2 py-2 text-sm focus:outline-none focus:border-primary" />
             <input value={form.type} onChange={e => setForm({...form, type: e.target.value})} placeholder="课题类型 (工程实践/理论研究/系统开发)" className="bg-surface border-b border-outline-variant px-2 py-2 text-sm focus:outline-none focus:border-primary" />
             <input type="number" min="1" max="5" value={form.max_students} onChange={e => setForm({...form, max_students: Number(e.target.value)})} placeholder="最大学生数" className="bg-surface border-b border-outline-variant px-2 py-2 text-sm focus:outline-none focus:border-primary" />
+            <select value={assignmentMode} onChange={e => setAssignmentMode(e.target.value as 'open' | 'blind' | 'assigned')} className="bg-surface border-b border-outline-variant px-2 py-2 text-sm focus:outline-none focus:border-primary">
+              <option value="open">开放选题</option>
+              <option value="blind">盲选模式</option>
+              <option value="assigned">指定学生</option>
+            </select>
+            <input type="number" value={coTeacherId || ''} onChange={e => setCoTeacherId(e.target.value ? Number(e.target.value) : undefined)} placeholder="协同教师ID（可选）" className="bg-surface border-b border-outline-variant px-2 py-2 text-sm focus:outline-none focus:border-primary" />
           </div>
           <textarea value={form.description} onChange={e => setForm({...form, description: e.target.value})} placeholder="课题描述、技术要求、预期成果等..." rows={3} className="w-full bg-surface border-b border-outline-variant px-2 py-2 text-sm focus:outline-none focus:border-primary resize-none" />
           <button type="submit" className="px-6 py-2 bg-primary text-white text-sm font-medium hover:bg-primary-container transition-colors">提交申报</button>
+        </form>
+      )}
+
+      {/* Self-proposed form for students */}
+      {showSelfProposed && isStudent && (
+        <form onSubmit={handleSelfProposed} className="p-6 border border-outline-variant bg-surface-container-lowest space-y-4">
+          <h3 className="text-lg font-serif font-bold text-on-surface">自拟课题</h3>
+          <p className="text-xs text-on-surface-variant">提交您自己设计的毕设课题，需经过教师审核</p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <input required value={selfProposedForm.title} onChange={e => setSelfProposedForm({...selfProposedForm, title: e.target.value})} placeholder="课题名称 *" className="bg-surface border-b border-outline-variant px-2 py-2 text-sm focus:outline-none focus:border-primary" />
+            <input value={selfProposedForm.field} onChange={e => setSelfProposedForm({...selfProposedForm, field: e.target.value})} placeholder="研究方向" className="bg-surface border-b border-outline-variant px-2 py-2 text-sm focus:outline-none focus:border-primary" />
+            <input value={selfProposedForm.teacher_id} onChange={e => setSelfProposedForm({...selfProposedForm, teacher_id: e.target.value})} placeholder="意向导师ID（可选）" className="bg-surface border-b border-outline-variant px-2 py-2 text-sm focus:outline-none focus:border-primary" />
+          </div>
+          <textarea value={selfProposedForm.description} onChange={e => setSelfProposedForm({...selfProposedForm, description: e.target.value})} placeholder="课题描述、研究内容、预期目标等..." rows={3} className="w-full bg-surface border-b border-outline-variant px-2 py-2 text-sm focus:outline-none focus:border-primary resize-none" />
+          <div className="flex gap-2">
+            <button type="submit" className="px-6 py-2 bg-primary text-white text-sm font-medium hover:bg-primary-container transition-colors">
+              <Edit3 className="w-3.5 h-3.5 inline mr-1" />提交自拟课题
+            </button>
+            <button type="button" onClick={() => setShowSelfProposed(false)} className="px-6 py-2 border border-outline-variant text-sm text-on-surface-variant hover:bg-surface-container transition-colors">取消</button>
+          </div>
         </form>
       )}
 
@@ -309,6 +392,51 @@ export function TopicList() {
                             驳回
                           </button>
                         )}
+                      </div>
+                    )}
+
+                    {/* Teacher actions for own topics */}
+                    {isTeacher && topic.teacher_id === user?.id && topic.status === 'approved' && (
+                      <div className="flex gap-2 items-center">
+                        {assignStudentId.topicId === topic.id ? (
+                          <div className="flex gap-1 items-center">
+                            <input type="text" value={assignStudentId.value}
+                              onChange={e => setAssignStudentId({ topicId: topic.id, value: e.target.value })}
+                              placeholder="学生ID" className="w-20 text-xs border-b border-outline-variant px-1 py-1 focus:outline-none focus:border-primary" />
+                            <button onClick={() => handleAssignStudent(topic.id)} className="px-2 py-1 text-xs bg-primary text-white">确认</button>
+                            <button onClick={() => setAssignStudentId({ topicId: 0, value: '' })} className="px-1 py-1 text-xs text-outline">取消</button>
+                          </div>
+                        ) : (
+                          <button onClick={() => setAssignStudentId({ topicId: topic.id, value: '' })}
+                            className="px-2 py-1 text-xs text-primary hover:bg-primary/10 flex items-center gap-1">
+                            <UserCheck className="w-3 h-3" /> 指定学生
+                          </button>
+                        )}
+                        {modifyRequest.topicId === topic.id ? (
+                          <div className="flex gap-1 items-center">
+                            <input type="text" value={modifyRequest.reason}
+                              onChange={e => setModifyRequest({ topicId: topic.id, reason: e.target.value })}
+                              placeholder="修改理由" className="w-24 text-xs border-b border-outline-variant px-1 py-1 focus:outline-none focus:border-primary" />
+                            <button onClick={() => handleModifyRequest(topic.id)} className="px-2 py-1 text-xs bg-primary text-white">确认</button>
+                            <button onClick={() => setModifyRequest({ topicId: 0, reason: '' })} className="px-1 py-1 text-xs text-outline">取消</button>
+                          </div>
+                        ) : (
+                          <button onClick={() => setModifyRequest({ topicId: topic.id, reason: '' })}
+                            className="px-2 py-1 text-xs text-on-surface-variant hover:bg-surface-container flex items-center gap-1">
+                            <Edit3 className="w-3 h-3" /> 修改
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    {isTeacher && topic.teacher_id === user?.id && topic.status === 'pending' && (
+                      <div className="flex gap-2">
+                        <select onChange={e => handleSetMode(topic.id, e.target.value as 'open' | 'blind' | 'assigned')}
+                          defaultValue="" className="text-xs border-b border-outline-variant py-1 focus:outline-none focus:border-primary">
+                          <option value="" disabled>设置模式</option>
+                          <option value="open">开放</option>
+                          <option value="blind">盲选</option>
+                          <option value="assigned">指定</option>
+                        </select>
                       </div>
                     )}
                   </div>

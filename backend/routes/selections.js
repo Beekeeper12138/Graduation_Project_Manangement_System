@@ -69,4 +69,22 @@ router.delete('/:id', authRequired, requireRole('student'), (req, res) => {
   res.json({ success: true, message: '选题已取消' });
 });
 
+// POST /api/selections/assign - 管理员/教师直接分配选题
+router.post('/assign', authRequired, requireRole('admin', 'teacher'), (req, res) => {
+  const { topic_id, student_id } = req.body;
+  if (!topic_id || !student_id) return res.status(400).json({ error: '请选择课题和学生' });
+  const topic = db.prepare('SELECT * FROM topics WHERE id = ?').get(topic_id);
+  if (!topic) return res.status(404).json({ error: '课题不存在' });
+  const student = db.prepare('SELECT * FROM users WHERE id = ? AND role = ?').get(student_id, 'student');
+  if (!student) return res.status(404).json({ error: '学生不存在' });
+
+  const existing = db.prepare('SELECT * FROM topic_selections WHERE topic_id = ? AND student_id = ?').get(topic_id, student_id);
+  if (existing) {
+    db.prepare('UPDATE topic_selections SET status = ? WHERE id = ?').run('confirmed', existing.id);
+  } else {
+    db.prepare('INSERT INTO topic_selections (topic_id, student_id, rank, status) VALUES (?, ?, 1, ?)').run(topic_id, student_id, 'confirmed');
+  }
+  res.json({ message: `已为学生 ${student.real_name} 分配课题"${topic.title}"` });
+});
+
 export default router;

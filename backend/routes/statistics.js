@@ -138,4 +138,37 @@ router.get('/grades', authRequired, (req, res) => {
   res.json({ distribution: dist, grades: studentGrades });
 });
 
+// GET /api/statistics/process-status - 各学院过程状态统计
+router.get('/process-status', authRequired, (req, res) => {
+  const status = db.prepare(`
+    SELECT c.name as college,
+      COUNT(DISTINCT u.id) as total_students,
+      COUNT(DISTINCT CASE WHEN ts.id IS NOT NULL THEN u.id END) as selected,
+      COUNT(DISTINCT CASE WHEN orpt.status IN ('submitted','approved') THEN u.id END) as opening_submitted,
+      COUNT(DISTINCT CASE WHEN orpt.status = 'approved' THEN u.id END) as opening_approved,
+      COUNT(DISTINCT CASE WHEN pr.id IS NOT NULL THEN u.id END) as progress_done,
+      COUNT(DISTINCT CASE WHEN th.status = 'submitted' THEN u.id END) as thesis_submitted,
+      COUNT(DISTINCT CASE WHEN ds.id IS NOT NULL THEN u.id END) as defense_scheduled
+    FROM colleges c
+    LEFT JOIN users u ON u.role = 'student'
+    LEFT JOIN topic_selections ts ON u.id = ts.student_id AND ts.status = 'confirmed'
+    LEFT JOIN opening_reports orpt ON u.id = orpt.student_id
+    LEFT JOIN progress_reports pr ON u.id = pr.student_id AND pr.week_number >= 8
+    LEFT JOIN theses th ON u.id = th.student_id
+    LEFT JOIN defense_schedules ds ON u.id = ds.student_id
+    GROUP BY c.id ORDER BY c.name
+  `).all();
+  res.json(status);
+});
+
+// GET /api/statistics/excellent-summary - 评优统计
+router.get('/excellent-summary', authRequired, (req, res) => {
+  const summary = {
+    papers: db.prepare("SELECT COUNT(*) as c FROM excellent_recommendations WHERE type='paper' AND status='approved'").get().c,
+    teachers: db.prepare("SELECT COUNT(*) as c FROM excellent_recommendations WHERE type='teacher' AND status='approved'").get().c,
+    pending: db.prepare("SELECT COUNT(*) as c FROM excellent_recommendations WHERE status='pending'").get().c,
+  };
+  res.json(summary);
+});
+
 export default router;

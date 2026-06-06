@@ -66,4 +66,55 @@ router.post('/:id/review', authRequired, requireRole('reviewer', 'teacher'), (re
   res.status(201).json(db.prepare('SELECT * FROM thesis_reviews WHERE id = ?').get(result.lastInsertRowid));
 });
 
+// PUT /api/theses/:id/resubmit - 学生重新提交论文
+router.put('/:id/resubmit', authRequired, requireRole('student'), (req, res) => {
+  const thesis = db.prepare('SELECT * FROM theses WHERE id = ? AND student_id = ?').get(req.params.id, req.user.id);
+  if (!thesis) return res.status(404).json({ error: '论文不存在' });
+  const { content, file_url, version } = req.body;
+  db.prepare('UPDATE theses SET content=?, file_url=?, version=?, status=? WHERE id=?').run(
+    content || thesis.content, file_url || thesis.file_url, version || thesis.version, 'submitted', req.params.id
+  );
+  res.json({ message: '论文已重新提交' });
+});
+
+// POST /api/theses/:id/modify-request - 申请修改已通过的论文
+router.post('/:id/modify-request', authRequired, requireRole('student'), (req, res) => {
+  const thesis = db.prepare('SELECT * FROM theses WHERE id = ? AND student_id = ?').get(req.params.id, req.user.id);
+  if (!thesis) return res.status(404).json({ error: '论文不存在' });
+  const { reason } = req.body;
+  if (!reason) return res.status(400).json({ error: '请填写修改理由' });
+  db.prepare('INSERT INTO material_change_requests (requester_id, student_id, material_type, reason, status) VALUES (?, ?, ?, ?, ?)').run(req.user.id, req.user.id, '论文修改', reason, 'pending');
+  res.json({ message: '论文修改申请已提交，等待指导教师审核' });
+});
+
+// POST /api/theses/:id/self-check - 论文自测（查重模拟）
+router.post('/:id/self-check', authRequired, requireRole('student'), (req, res) => {
+  const thesis = db.prepare('SELECT * FROM theses WHERE id = ? AND student_id = ?').get(req.params.id, req.user.id);
+  if (!thesis) return res.status(404).json({ error: '论文不存在' });
+  // Simulate plagiarism check (random rate between 5-30)
+  const rate = Math.round((Math.random() * 25 + 5) * 10) / 10;
+  db.prepare('UPDATE theses SET plagiarism_rate = ? WHERE id = ?').run(rate, req.params.id);
+  res.json({ plagiarism_rate: rate, message: rate < 20 ? '查重通过，相似度在合理范围内' : '相似度偏高，建议修改后重新提交' });
+});
+
+// GET /api/theses/print/:studentId - 获取学生所有材料用于打印
+router.get('/print/:studentId', authRequired, (req, res) => {
+  const studentId = req.params.studentId;
+  const student = db.prepare('SELECT id, real_name, student_id, department FROM users WHERE id = ?').get(studentId);
+  if (!student) return res.status(404).json({ error: '学生不存在' });
+  const selection = db.prepare('SELECT ts.*, t.title FROM topic_selections ts JOIN topics t ON ts.topic_id = t.id WHERE ts.student_id = ? AND ts.status = ? LIMIT 1').get(studentId, 'confirmed');
+  const topicId = selection?.topic_id;
+  const materials = {
+    student,
+    topic: selection,
+    taskBook: topicId ? db.prepare('SELECT * FROM task_books WHERE topic_id = ? ORDER BY version DESC LIMIT 1').get(topicId) : null,
+    openingReport: topicId ? db.prepare('SELECT * FROM opening_reports WHERE topic_id = ? AND student_id = ? ORDER BY created_at DESC LIMIT 1').get(topicId, studentId) : null,
+    progressReports: topicId ? db.prepare('SELECT * FROM progress_reports WHERE topic_id = ? AND student_id = ? ORDER BY week_number').all(topicId, studentId) : [],
+    translation: topicId ? db.prepare('SELECT * FROM foreign_translations WHERE topic_id = ? AND student_id = ? ORDER BY created_at DESC LIMIT 1').get(topicId, studentId) : null,
+    thesis: topicId ? db.prepare('SELECT * FROM theses WHERE topic_id = ? AND student_id = ? ORDER BY created_at DESC LIMIT 1').get(topicId, studentId) : null,
+    grade: topicId ? db.prepare('SELECT * FROM grades WHERE topic_id = ? AND student_id = ?').get(topicId, studentId) : null,
+  };
+  res.json(materials);
+});
+
 export default router;

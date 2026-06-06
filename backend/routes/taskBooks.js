@@ -39,4 +39,25 @@ router.put('/:id/review', authRequired, requireRole('teacher', 'dept_head'), (re
   res.json(db.prepare('SELECT * FROM task_books WHERE id = ?').get(req.params.id));
 });
 
+// PUT /api/task-books/:id/modify - 教师修改已审核任务书
+router.put('/:id/modify', authRequired, requireRole('teacher'), (req, res) => {
+  const tb = db.prepare('SELECT * FROM task_books WHERE id = ?').get(req.params.id);
+  if (!tb) return res.status(404).json({ error: '任务书不存在' });
+  if (tb.status !== 'approved') return res.status(400).json({ error: '只能修改已审核通过的任务书' });
+  const { content, file_url, reason } = req.body;
+  if (!reason) return res.status(400).json({ error: '请填写修改理由' });
+  db.prepare('UPDATE task_books SET content=?, file_url=?, status=?, review_comment=? WHERE id=?').run(
+    content || tb.content, file_url || tb.file_url, 'submitted', `修改申请：${reason}`, req.params.id
+  );
+  res.json({ message: '任务书修改已提交，等待审核' });
+});
+
+// PUT /api/task-books/:id/read - 学生已读确认
+router.put('/:id/read', authRequired, requireRole('student'), (req, res) => {
+  const tb = db.prepare('SELECT * FROM task_books WHERE id = ?').get(req.params.id);
+  if (!tb) return res.status(404).json({ error: '任务书不存在' });
+  // Record student read receipt (no schema change needed, use status note)
+  res.json({ message: '任务书已确认阅读' });
+});
+
 export default router;

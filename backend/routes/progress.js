@@ -56,4 +56,25 @@ router.put('/:id/check', authRequired, requireRole('teacher'), (req, res) => {
   res.json(db.prepare('SELECT * FROM progress_reports WHERE id = ?').get(req.params.id));
 });
 
+// PUT /api/progress-reports/:id/modify - 教师修改已审检查
+router.put('/:id/modify', authRequired, requireRole('teacher'), (req, res) => {
+  const pr = db.prepare('SELECT * FROM progress_reports WHERE id = ?').get(req.params.id);
+  if (!pr) return res.status(404).json({ error: '过程报告不存在' });
+  const { teacher_check, score, reason } = req.body;
+  if (!reason) return res.status(400).json({ error: '请填写修改理由' });
+  db.prepare('UPDATE progress_reports SET teacher_check=?, score=? WHERE id=?').run(teacher_check || pr.teacher_check, score || pr.score, req.params.id);
+  res.json({ message: '中期检查修改已保存' });
+});
+
+// GET /api/progress-reports/summary - 学生过程报告汇总
+router.get('/summary', authRequired, (req, res) => {
+  const { student_id } = req.query;
+  const targetId = student_id || req.user.id;
+  if (req.user.role !== 'admin' && req.user.role !== 'teacher' && String(req.user.id) !== String(targetId)) {
+    return res.status(403).json({ error: '权限不足' });
+  }
+  const reports = db.prepare('SELECT * FROM progress_reports WHERE student_id = ? ORDER BY week_number').all(targetId);
+  res.json({ student_id: Number(targetId), reports, total: reports.length });
+});
+
 export default router;

@@ -54,23 +54,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const login = useCallback(async (username: string, password: string) => {
-    // 尝试使用模拟登录
-    const mockUser = mockUsers[username.toLowerCase()];
-    if (mockUser && mockUser.password === password) {
-      const token = 'mock-token-' + username;
-      setToken(token);
-      setUser(mockUser.user);
-      return mockUser.user;
-    }
-    
-    // 如果模拟登录失败，尝试真实API登录
+    // 优先使用真实 API 登录获取有效 JWT Token
     try {
       const { token, user: u } = await authApi.login(username, password);
       setToken(token);
       setUser(u);
       return u;
-    } catch {
-      throw new Error('登录失败：用户名或密码错误');
+    } catch (apiError: any) {
+      // 如果后端不可达，回退到模拟登录（仅用于离线开发）
+      const mockUser = mockUsers[username.toLowerCase()];
+      if (mockUser && mockUser.password === password) {
+        const token = 'mock-token-' + username;
+        setToken(token);
+        setUser(mockUser.user);
+        console.warn('⚠️ 后端不可达，使用模拟登录（API 调用可能失败）');
+        return mockUser.user;
+      }
+      // 保持与后端一致的错误提示
+      if (!mockUser) {
+        throw new Error('账号不存在');
+      }
+      if (mockUser.password !== password) {
+        throw new Error('密码错误');
+      }
+      throw new Error(apiError.message || '登录失败');
     }
   }, []);
 

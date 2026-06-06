@@ -1,6 +1,6 @@
 import React from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
-import { Bell, Search, LayoutDashboard, FileText, CheckSquare, GraduationCap, History, Layers, LogOut, BookOpen, Users, Shield, TrendingUp, ClipboardList, Calendar, CalendarClock, Award, Globe } from 'lucide-react';
+import { Bell, Search, LayoutDashboard, FileText, CheckSquare, GraduationCap, History, Layers, LogOut, BookOpen, Users, Shield, TrendingUp, ClipboardList, Calendar, CalendarClock, Award, Globe, Building2, Printer } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { useAuth } from '../../contexts/AuthContext';
 
@@ -14,6 +14,8 @@ const studentNav = [
   { icon: BookOpen, label: '论文提交', path: '/thesis' },
   { icon: Calendar, label: '答辩安排', path: '/defense' },
   { icon: TrendingUp, label: '成绩查看', path: '/grades' },
+  { icon: Building2, label: '校外申请', path: '/off-campus' },
+  { icon: Printer, label: '材料打印', path: '/material-print' },
   { icon: History, label: '归档记录', path: '/archive' },
 ];
 
@@ -27,6 +29,7 @@ const teacherNav = [
   { icon: BookOpen, label: '论文评阅', path: '/thesis' },
   { icon: Calendar, label: '答辩管理', path: '/defense' },
   { icon: TrendingUp, label: '成绩录入', path: '/grades' },
+  { icon: Printer, label: '材料打印', path: '/material-print' },
   { icon: History, label: '归档记录', path: '/archive' },
 ];
 
@@ -39,6 +42,7 @@ const adminNav = [
   { icon: CheckSquare, label: '过程管理', path: '/process' },
   { icon: Calendar, label: '答辩安排', path: '/defense' },
   { icon: TrendingUp, label: '成绩发布', path: '/grades' },
+  { icon: Printer, label: '材料打印', path: '/material-print' },
   { icon: History, label: '归档记录', path: '/archive' },
   { icon: Shield, label: '通知中心', path: '/notifications' },
 ];

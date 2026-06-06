@@ -25,6 +25,7 @@ export function Login() {
       if (user.role === 'student') navigate('/student-dashboard', { replace: true });
       else if (user.role === 'teaching_dean') navigate('/teaching-dean', { replace: true });
       else if (user.role === 'major_leader') navigate('/major-leader', { replace: true });
+      else if (user.role === 'teaching_secretary') navigate('/teaching-secretary', { replace: true });
       else navigate('/dashboard', { replace: true });
     }
   }, [authLoading]);
@@ -49,6 +50,7 @@ export function Login() {
       if (loggedInUser.role === 'student') navigate('/student-dashboard', { replace: true });
       else if (loggedInUser.role === 'teaching_dean') navigate('/teaching-dean', { replace: true });
       else if (loggedInUser.role === 'major_leader') navigate('/major-leader', { replace: true });
+      else if (loggedInUser.role === 'teaching_secretary') navigate('/teaching-secretary', { replace: true });
       else navigate('/dashboard', { replace: true });
     } catch (err: any) {
       setError(err.message || '登录失败');

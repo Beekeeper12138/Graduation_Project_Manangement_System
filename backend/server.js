@@ -19,6 +19,14 @@ import uploadRoutes from './routes/upload.js';
 import adminRoutes from './routes/admin.js';
 import teachingSecretaryRoutes from './routes/teachingSecretary.js';
 import teachingDeanRoutes from './routes/teachingDean.js';
+import collegeRoutes from './routes/colleges.js';
+import translationRoutes from './routes/translations.js';
+import scoringRoutes from './routes/scoring.js';
+import homepageRoutes from './routes/homepage.js';
+import excellentRoutes from './routes/excellent.js';
+import samplingRoutes from './routes/sampling.js';
+import offCampusRoutes from './routes/offcampus.js';
+import exportRoutes from './routes/exports.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -50,6 +58,14 @@ app.use('/api/upload', uploadRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/teaching-secretary', teachingSecretaryRoutes);
 app.use('/api/teaching-dean', teachingDeanRoutes);
+app.use('/api/colleges', collegeRoutes);
+app.use('/api/foreign-translations', translationRoutes);
+app.use('/api/scoring', scoringRoutes);
+app.use('/api/homepage', homepageRoutes);
+app.use('/api/excellent', excellentRoutes);
+app.use('/api/sampling', samplingRoutes);
+app.use('/api/off-campus', offCampusRoutes);
+app.use('/api/exports', exportRoutes);
 
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', message: 'Server is running' });

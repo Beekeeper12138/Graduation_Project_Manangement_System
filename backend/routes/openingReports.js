@@ -52,4 +52,25 @@ router.put('/:id/feedback', authRequired, requireRole('teacher', 'admin'), (req,
   res.json(report);
 });
 
+// PUT /api/opening-reports/:id/resubmit - 学生重新提交被驳回的开题报告
+router.put('/:id/resubmit', authRequired, requireRole('student'), (req, res) => {
+  const report = db.prepare('SELECT * FROM opening_reports WHERE id = ? AND student_id = ?').get(req.params.id, req.user.id);
+  if (!report) return res.status(404).json({ error: '开题报告不存在' });
+  if (report.status !== 'rejected') return res.status(400).json({ error: '只能重新提交被驳回的开题报告' });
+  const { content, file_url } = req.body;
+  db.prepare('UPDATE opening_reports SET content=?, file_url=?, status=? WHERE id=?').run(content || report.content, file_url || report.file_url, 'submitted', req.params.id);
+  res.json({ message: '开题报告已重新提交' });
+});
+
+// POST /api/opening-reports/:id/modify-request - 申请修改已通过的��题报告
+router.post('/:id/modify-request', authRequired, requireRole('student'), (req, res) => {
+  const report = db.prepare('SELECT * FROM opening_reports WHERE id = ? AND student_id = ?').get(req.params.id, req.user.id);
+  if (!report) return res.status(404).json({ error: '开题报告不存在' });
+  if (report.status !== 'approved') return res.status(400).json({ error: '只能申请修改已通过的开题报告' });
+  const { reason } = req.body;
+  if (!reason) return res.status(400).json({ error: '请填写修改理由' });
+  db.prepare('INSERT INTO material_change_requests (requester_id, student_id, material_type, reason, status) VALUES (?, ?, ?, ?, ?)').run(req.user.id, req.user.id, '开题报告修改', reason, 'pending');
+  res.json({ message: '开题报告修改申请已提交，等待指导教师审核' });
+});
+
 export default router;

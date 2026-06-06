@@ -74,6 +74,14 @@ export const topicsApi = {
   remove: (id: number) => del(`/topics/${id}`),
   review: (id: number, data: { status: string; reject_reason?: string }) => put<import('../types').Topic>(`/topics/${id}/review`, data),
   select: (id: number) => post(`/topics/${id}/select`),
+  selfProposed: (data: { title: string; description?: string; field?: string; teacher_id?: number }) =>
+    post<import('../types').Topic>('/topics/self-proposed', data),
+  setMode: (id: number, assignment_mode: string) =>
+    put<{ message: string; assignment_mode: string }>(`/topics/${id}/mode`, { assignment_mode }),
+  assign: (id: number, student_id: number) =>
+    put<{ message: string }>(`/topics/${id}/assign`, { student_id }),
+  modifyRequest: (id: number, reason: string) =>
+    put<{ message: string }>(`/topics/${id}/modify-request`, { reason }),
 };
 
 // Selections
@@ -82,6 +90,7 @@ export const selectionsApi = {
   confirm: (id: number) => put(`/selections/${id}/confirm`),
   reject: (id: number) => put(`/selections/${id}/reject`),
   cancel: (id: number) => del(`/selections/${id}`),
+  assign: (data: { topic_id: number; student_id: number }) => post<{ message: string }>('/selections/assign', data),
 };
 
 // Task Books
@@ -89,6 +98,8 @@ export const taskBooksApi = {
   get: (topicId: number) => get<import('../types').TaskBook[]>(`/task-books/${topicId}`),
   create: (data: { topic_id: number; content?: string; file_url?: string }) => post<import('../types').TaskBook>('/task-books', data),
   review: (id: number, data: { status: string; review_comment?: string }) => put(`/task-books/${id}/review`, data),
+  modify: (id: number, data: { content?: string; file_url?: string; reason: string }) => put<{ message: string }>(`/task-books/${id}/modify`, data),
+  markRead: (id: number) => put<{ message: string }>(`/task-books/${id}/read`),
 };
 
 // Opening Reports
@@ -96,6 +107,8 @@ export const openingReportsApi = {
   get: (topicId: number) => get<import('../types').OpeningReport[]>(`/opening-reports/${topicId}`),
   create: (data: { topic_id: number; content?: string; file_url?: string }) => post<import('../types').OpeningReport>('/opening-reports', data),
   feedback: (id: number, data: { teacher_feedback?: string; defense_score?: number; status?: string }) => put(`/opening-reports/${id}/feedback`, data),
+  resubmit: (id: number, data: { content?: string; file_url?: string }) => put<{ message: string }>(`/opening-reports/${id}/resubmit`, data),
+  modifyRequest: (id: number, reason: string) => post<{ message: string }>(`/opening-reports/${id}/modify-request`, { reason }),
 };
 
 // Progress Reports
@@ -106,6 +119,11 @@ export const progressApi = {
   },
   create: (data: { topic_id: number; week_number: number; type: string; content: string }) => post<import('../types').ProgressReport>('/progress-reports', data),
   check: (id: number, data: { teacher_check: string; score: number }) => put(`/progress-reports/${id}/check`, data),
+  modify: (id: number, data: { teacher_check?: string; score?: number; reason: string }) => put<{ message: string }>(`/progress-reports/${id}/modify`, data),
+  summary: (studentId?: number) => {
+    const qs = studentId ? `?student_id=${studentId}` : '';
+    return get<{ student_id: number; reports: import('../types').ProgressReport[]; total: number }>(`/progress-reports/summary${qs}`);
+  },
 };
 
 // Theses
@@ -114,6 +132,10 @@ export const thesesApi = {
   create: (data: { topic_id: number; version: string; content?: string; file_url?: string }) => post<import('../types').Thesis>('/theses', data),
   score: (id: number, data: { teacher_score: number; teacher_comment: string; plagiarism_rate?: number; status?: string }) => put(`/theses/${id}/score`, data),
   review: (id: number, data: { dimension_scores: Record<string, number>; comment: string }) => post(`/theses/${id}/review`, data),
+  resubmit: (id: number, data: { content?: string; file_url?: string; version?: string }) => put<{ message: string }>(`/theses/${id}/resubmit`, data),
+  modifyRequest: (id: number, reason: string) => post<{ message: string }>(`/theses/${id}/modify-request`, { reason }),
+  selfCheck: (id: number) => post<{ plagiarism_rate: number; message: string }>(`/theses/${id}/self-check`),
+  printMaterials: (studentId: number) => get<any>(`/theses/print/${studentId}`),
 };
 
 // Defense
@@ -135,6 +157,10 @@ export const gradesApi = {
 export const notificationsApi = {
   list: () => get<import('../types').Notification[]>('/notifications'),
   markRead: (id: number) => put(`/notifications/${id}/read`),
+  send: (data: { user_id: number; title: string; content: string; type?: string; related_id?: number }) =>
+    post<import('../types').Notification>('/notifications', data),
+  broadcast: (data: { title: string; content: string; type?: string; roles?: string[] }) =>
+    post<{ sent: number; message: string }>('/notifications/broadcast', data),
 };
 
 // Archives
@@ -274,3 +300,106 @@ export function uploadFile(file: File) {
       return data as { url: string; filename: string; size: number };
     });
 }
+
+// Colleges
+export const collegesApi = {
+  list: () => get<import('../types').College[]>('/colleges'),
+  create: (data: { name: string; code?: string }) => post<import('../types').College>('/colleges', data),
+  update: (id: number, data: { name?: string; code?: string }) => put<import('../types').College>(`/colleges/${id}`, data),
+  remove: (id: number) => del(`/colleges/${id}`),
+  createMajor: (collegeId: number, data: { name: string; code?: string }) => post<import('../types').Major>(`/colleges/${collegeId}/majors`, data),
+  updateMajor: (id: number, data: { name?: string; code?: string }) => put<import('../types').Major>(`/colleges/majors/${id}`, data),
+  deleteMajor: (id: number) => del(`/colleges/majors/${id}`),
+  createClass: (majorId: number, data: { name: string; grade?: string }) => post<import('../types').Class>(`/colleges/majors/${majorId}/classes`, data),
+  updateClass: (id: number, data: { name?: string; grade?: string }) => put<import('../types').Class>(`/colleges/classes/${id}`, data),
+  deleteClass: (id: number) => del(`/colleges/classes/${id}`),
+  importColleges: (data: Array<Record<string, string>>) => post<{ imported: number; message: string }>('/colleges/import', { colleges: data }),
+};
+
+// Foreign Translations
+export const translationsApi = {
+  list: () => get<import('../types').ForeignTranslation[]>('/foreign-translations'),
+  create: (data: { topic_id: number; original_title: string; translated_content: string; source_language?: string; translated_file_url?: string }) =>
+    post<import('../types').ForeignTranslation>('/foreign-translations', data),
+  update: (id: number, data: { original_title?: string; translated_content?: string; translated_file_url?: string }) =>
+    put<import('../types').ForeignTranslation>(`/foreign-translations/${id}`, data),
+  review: (id: number, data: { status: string; teacher_feedback: string }) =>
+    put(`/foreign-translations/${id}/review`, data),
+  uploadOriginal: (id: number, file: File) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    const headers: Record<string, string> = {};
+    if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+    return fetch(`${API_BASE}/foreign-translations/${id}/upload-original`, { method: 'POST', body: formData, headers })
+      .then(res => res.json());
+  },
+};
+
+// Scoring
+export const scoringApi = {
+  list: () => get<import('../types').ScoringCriteria[]>('/scoring'),
+  create: (data: { name: string; criteria_json: string }) => post<import('../types').ScoringCriteria>('/scoring', data),
+  update: (id: number, data: { name?: string; criteria_json?: string }) => put<import('../types').ScoringCriteria>(`/scoring/${id}`, data),
+  activate: (id: number) => put(`/scoring/${id}/activate`),
+  remove: (id: number) => del(`/scoring/${id}`),
+};
+
+// Homepage
+export const homepageApi = {
+  list: (category?: string) => {
+    const qs = category ? `?category=${category}` : '';
+    return get<import('../types').HomepageArticle[]>(`/homepage/articles${qs}`);
+  },
+  create: (data: { title: string; content?: string; category: string; file_url?: string }) =>
+    post<import('../types').HomepageArticle>('/homepage/articles', data),
+  update: (id: number, data: { title?: string; content?: string; category?: string; file_url?: string }) =>
+    put<import('../types').HomepageArticle>(`/homepage/articles/${id}`, data),
+  remove: (id: number) => del(`/homepage/articles/${id}`),
+  publish: (id: number) => put(`/homepage/articles/${id}/publish`),
+};
+
+// Excellent Recommendations
+export const excellentApi = {
+  list: () => get<import('../types').ExcellentRecommendation[]>('/excellent/applications'),
+  create: (data: { type: string; topic_id?: number; student_id?: number; teacher_id?: number; reason?: string }) =>
+    post<import('../types').ExcellentRecommendation>('/excellent/applications', data),
+  review: (id: number, data: { status: string; review_comment?: string }) =>
+    put(`/excellent/applications/${id}/review`, data),
+  quotas: () => get<Array<{ college_id: number; college_name: string; quota: number }>>('/excellent/quotas'),
+  setQuotas: (data: Array<{ college_id: number; quota: number }>) => put('/excellent/quotas', { quotas: data }),
+};
+
+// Sampling
+export const samplingApi = {
+  list: () => get<import('../types').SamplingAssignment[]>('/sampling'),
+  assign: (data: { thesis_id: number; reviewer_id: number; college_id?: number }) =>
+    post<import('../types').SamplingAssignment>('/sampling', data),
+  update: (id: number, data: { status?: string; review_result?: string }) =>
+    put<import('../types').SamplingAssignment>(`/sampling/${id}`, data),
+  remove: (id: number) => del(`/sampling/${id}`),
+};
+
+// Off-Campus Applications
+export const offCampusApi = {
+  list: () => get<import('../types').OffCampusApplication[]>('/off-campus'),
+  create: (data: { company_name: string; company_address?: string; supervisor_name?: string; supervisor_phone?: string; topic_title?: string; reason?: string }) =>
+    post<import('../types').OffCampusApplication>('/off-campus', data),
+  review: (id: number, data: { status: string; review_comment?: string }) =>
+    put(`/off-campus/${id}/review`, data),
+};
+
+// Exports
+export const exportsApi = {
+  topicSummary: () => get<Blob>('/exports/topic-summary'),
+  comprehensive: () => get<Blob>('/exports/comprehensive'),
+  studentMaterials: (studentId: number) => get<Blob>(`/exports/student-materials/${studentId}`),
+  gradeSummary: () => get<Blob>('/exports/grade-summary'),
+  excellentSummary: () => get<Blob>('/exports/excellent-summary'),
+  downloadXlsx: async (type: string) => {
+    const headers: Record<string, string> = {};
+    if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+    const res = await fetch(`${API_BASE}/exports/${type}?format=xlsx`, { headers });
+    if (!res.ok) throw new Error('导出失败');
+    return res.blob();
+  },
+};

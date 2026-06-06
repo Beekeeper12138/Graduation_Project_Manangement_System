@@ -216,11 +216,129 @@ export function initDB() {
       resolution TEXT DEFAULT '',
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     );
+
+    CREATE TABLE IF NOT EXISTS colleges (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT UNIQUE NOT NULL,
+      code TEXT UNIQUE DEFAULT '',
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS majors (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      code TEXT DEFAULT '',
+      college_id INTEGER REFERENCES colleges(id),
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS classes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      major_id INTEGER REFERENCES majors(id),
+      grade TEXT DEFAULT '2026',
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS foreign_translations (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      topic_id INTEGER REFERENCES topics(id),
+      student_id INTEGER REFERENCES users(id),
+      teacher_id INTEGER REFERENCES users(id),
+      original_title TEXT DEFAULT '',
+      original_file_url TEXT DEFAULT '',
+      translated_content TEXT DEFAULT '',
+      translated_file_url TEXT DEFAULT '',
+      source_language TEXT DEFAULT 'English',
+      word_count INTEGER DEFAULT 0,
+      status TEXT DEFAULT 'draft' CHECK(status IN ('draft','submitted','reviewing','approved','rejected')),
+      teacher_feedback TEXT DEFAULT '',
+      submitted_at DATETIME,
+      reviewed_at DATETIME,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS scoring_criteria (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      criteria_json TEXT NOT NULL DEFAULT '[]',
+      is_active INTEGER DEFAULT 0,
+      created_by INTEGER REFERENCES users(id),
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS homepage_articles (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL,
+      content TEXT DEFAULT '',
+      category TEXT NOT NULL CHECK(category IN ('news','regulation','notice','download')),
+      file_url TEXT DEFAULT '',
+      is_published INTEGER DEFAULT 0,
+      created_by INTEGER REFERENCES users(id),
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS excellent_recommendations (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      type TEXT NOT NULL CHECK(type IN ('paper','teacher')),
+      topic_id INTEGER REFERENCES topics(id),
+      student_id INTEGER REFERENCES users(id),
+      teacher_id INTEGER REFERENCES users(id),
+      reason TEXT DEFAULT '',
+      status TEXT DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected')),
+      college_quota INTEGER DEFAULT 0,
+      submitted_by INTEGER REFERENCES users(id),
+      reviewed_by INTEGER REFERENCES users(id),
+      review_comment TEXT DEFAULT '',
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS off_campus_applications (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      student_id INTEGER REFERENCES users(id),
+      company_name TEXT NOT NULL,
+      company_address TEXT DEFAULT '',
+      supervisor_name TEXT DEFAULT '',
+      supervisor_phone TEXT DEFAULT '',
+      topic_title TEXT DEFAULT '',
+      reason TEXT DEFAULT '',
+      attachment_url TEXT DEFAULT '',
+      status TEXT DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected')),
+      reviewed_by INTEGER REFERENCES users(id),
+      review_comment TEXT DEFAULT '',
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS sampling_assignments (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      thesis_id INTEGER REFERENCES theses(id),
+      reviewer_id INTEGER REFERENCES users(id),
+      college_id INTEGER REFERENCES colleges(id),
+      status TEXT DEFAULT 'assigned' CHECK(status IN ('assigned','reviewing','completed')),
+      review_result TEXT DEFAULT '',
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS teacher_quotas (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      teacher_id INTEGER REFERENCES users(id) UNIQUE,
+      max_topics INTEGER DEFAULT 5,
+      max_students INTEGER DEFAULT 8,
+      year TEXT DEFAULT '2026',
+      updated_by INTEGER REFERENCES users(id),
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
   `);
 
   ensureColumn('users', 'account_status', "TEXT DEFAULT 'active' CHECK(account_status IN ('active','inactive','locked'))");
   ensureColumn('users', 'last_login', 'DATETIME');
   ensureColumn('users', 'locked_reason', "TEXT DEFAULT ''");
+  ensureColumn('users', 'class_id', 'INTEGER REFERENCES classes(id)');
+  ensureColumn('topics', 'assignment_mode', "TEXT DEFAULT 'open' CHECK(assignment_mode IN ('open','blind','assigned'))");
+  ensureColumn('topics', 'assigned_student_id', 'INTEGER REFERENCES users(id)');
+  ensureColumn('topics', 'co_teacher_id', 'INTEGER REFERENCES users(id)');
   ensureUserRoleSchema();
 }
 
@@ -252,11 +370,12 @@ function ensureUserRoleSchema() {
           account_status TEXT DEFAULT 'active' CHECK(account_status IN ('active','inactive','locked')),
           last_login DATETIME,
           locked_reason TEXT DEFAULT '',
+          class_id INTEGER REFERENCES classes(id),
           created_at DATETIME DEFAULT CURRENT_TIMESTAMP
         );
-        INSERT INTO users_new (id, username, password_hash, real_name, role, department, student_id, phone, avatar, account_status, last_login, locked_reason, created_at)
+        INSERT INTO users_new (id, username, password_hash, real_name, role, department, student_id, phone, avatar, account_status, last_login, locked_reason, class_id, created_at)
         SELECT id, username, password_hash, real_name, role, department, student_id, phone, avatar,
-          COALESCE(account_status, 'active'), last_login, COALESCE(locked_reason, ''), created_at
+          COALESCE(account_status, 'active'), last_login, COALESCE(locked_reason, ''), NULL, created_at
         FROM users;
         DROP TABLE users;
         ALTER TABLE users_new RENAME TO users;
@@ -272,7 +391,11 @@ function ensureUserRoleSchema() {
 
 export function seedData() {
   const count = db.prepare('SELECT COUNT(*) as c FROM users').get();
-  if (count.c > 0) return;
+  if (count.c > 0) {
+    // Users already exist, but seed new tables that may be empty
+    seedNewTables();
+    return;
+  }
 
   const insertUser = db.prepare(
     'INSERT INTO users (username, password_hash, real_name, role, department) VALUES (?, ?, ?, ?, ?)'
@@ -383,6 +506,119 @@ insertUser.run('dean', hash('123456'), '教学院长', 'teaching_dean', '教务�
   insertNotif.run(10, '中期检查进度预警', '距离中期检查截止日期仅剩5天，请尽快提交相关支撑材料', 'warning');
   insertNotif.run(11, '导师留言', '看到你提交的第三章初稿了，数据量还需要增加', 'message');
   insertNotif.run(12, '中期检查进度预警', '距离中期检查截止日期仅剩5天', 'warning');
+
+  // Seed colleges, majors, classes
+  const insertCollege = db.prepare('INSERT INTO colleges (name, code) VALUES (?, ?)');
+  const insertMajor = db.prepare('INSERT INTO majors (name, code, college_id) VALUES (?, ?, ?)');
+  const insertClass = db.prepare('INSERT INTO classes (name, major_id, grade) VALUES (?, ?, ?)');
+  insertCollege.run('计算机科学与工程学院', 'CS');
+  insertCollege.run('电子信息工程学院', 'EE');
+  insertCollege.run('机械工程学院', 'ME');
+  insertMajor.run('计算机科学与技术', 'CS01', 1);
+  insertMajor.run('软件工程', 'CS02', 1);
+  insertMajor.run('人工智能', 'CS03', 1);
+  insertMajor.run('信息安全', 'CS04', 1);
+  insertMajor.run('电子信息工程', 'EE01', 2);
+  insertMajor.run('机械设计制造及其自动化', 'ME01', 3);
+  insertClass.run('计科2101', 1, '2026');
+  insertClass.run('计科2102', 1, '2026');
+  insertClass.run('软件2101', 2, '2026');
+  insertClass.run('软件2102', 2, '2026');
+  insertClass.run('智能2101', 3, '2026');
+  insertClass.run('信安2101', 4, '2026');
+
+  // Seed scoring criteria
+  db.prepare('INSERT INTO scoring_criteria (name, criteria_json, is_active, created_by) VALUES (?, ?, ?, ?)').run(
+    '2026届毕设评分标准',
+    JSON.stringify([
+      { name: '选题质量', weight: 0.20, max_score: 100 },
+      { name: '研究能力', weight: 0.20, max_score: 100 },
+      { name: '论文质量', weight: 0.30, max_score: 100 },
+      { name: '答辩表现', weight: 0.30, max_score: 100 },
+    ]),
+    1, 1
+  );
+
+  // Seed homepage articles
+  const insertArticle = db.prepare('INSERT INTO homepage_articles (title, content, category, is_published, created_by) VALUES (?, ?, ?, ?, ?)');
+  insertArticle.run('关于做好2026届毕业设计（论文）工作的通知', '各学院：根据学校教学工作安排，2026届毕业设计（论文）工作已正式启动...', 'notice', 1, 1);
+  insertArticle.run('毕业设计管理系统操作指南', '本系统支持学生、教师、管理员等多种角色协同工作...', 'news', 1, 1);
+  insertArticle.run('毕业设计（论文）撰写规范', '毕业论文应包含封面、摘要、目录、正文、参考文献等部分...', 'regulation', 1, 1);
+  insertArticle.run('毕业设计论文模板下载', '', 'download', 1, 1);
+
+  // Seed teacher quotas for existing teachers
+  const insertQuota = db.prepare('INSERT OR IGNORE INTO teacher_quotas (teacher_id, max_topics, max_students, year, updated_by) VALUES (?, ?, ?, ?, ?)');
+  insertQuota.run(2, 5, 8, '2026', 1);
+  insertQuota.run(3, 5, 8, '2026', 1);
+  insertQuota.run(4, 5, 8, '2026', 1);
+  insertQuota.run(5, 5, 8, '2026', 1);
+  insertQuota.run(6, 5, 8, '2026', 1);
+}
+
+// Seed new tables that were added after initial data migration
+function seedNewTables() {
+  // Colleges
+  const collegeCount = db.prepare('SELECT COUNT(*) as c FROM colleges').get();
+  if (collegeCount.c === 0) {
+    const insertCollege = db.prepare('INSERT INTO colleges (name, code) VALUES (?, ?)');
+    const insertMajor = db.prepare('INSERT INTO majors (name, code, college_id) VALUES (?, ?, ?)');
+    const insertClass = db.prepare('INSERT INTO classes (name, major_id, grade) VALUES (?, ?, ?)');
+    insertCollege.run('计算机科学与工程学院', 'CS');
+    insertCollege.run('电子信息工程学院', 'EE');
+    insertCollege.run('机械工程学院', 'ME');
+    insertMajor.run('计算机科学与技术', 'CS01', 1);
+    insertMajor.run('软件工程', 'CS02', 1);
+    insertMajor.run('人工智能', 'CS03', 1);
+    insertMajor.run('信息安全', 'CS04', 1);
+    insertMajor.run('电子信息工程', 'EE01', 2);
+    insertMajor.run('机械设计制造及其自动化', 'ME01', 3);
+    insertClass.run('计科2101', 1, '2026');
+    insertClass.run('计科2102', 1, '2026');
+    insertClass.run('软件2101', 2, '2026');
+    insertClass.run('软件2102', 2, '2026');
+    insertClass.run('智能2101', 3, '2026');
+    insertClass.run('信安2101', 4, '2026');
+    console.log('Seeded colleges, majors, classes');
+  }
+
+  // Scoring criteria
+  const scoringCount = db.prepare('SELECT COUNT(*) as c FROM scoring_criteria').get();
+  if (scoringCount.c === 0) {
+    db.prepare('INSERT INTO scoring_criteria (name, criteria_json, is_active, created_by) VALUES (?, ?, ?, ?)').run(
+      '2026届毕设评分标准',
+      JSON.stringify([
+        { name: '选题质量', weight: 0.20, max_score: 100 },
+        { name: '研究能力', weight: 0.20, max_score: 100 },
+        { name: '论文质量', weight: 0.30, max_score: 100 },
+        { name: '答辩表现', weight: 0.30, max_score: 100 },
+      ]),
+      1, 1
+    );
+    console.log('Seeded scoring criteria');
+  }
+
+  // Homepage articles
+  const articlesCount = db.prepare('SELECT COUNT(*) as c FROM homepage_articles').get();
+  if (articlesCount.c === 0) {
+    const insertArticle = db.prepare('INSERT INTO homepage_articles (title, content, category, is_published, created_by) VALUES (?, ?, ?, ?, ?)');
+    insertArticle.run('关于做好2026届毕业设计（论文）工作的通知', '各学院：根据学校教学工作安排，2026届毕业设计（论文）工作已正式启动...', 'notice', 1, 1);
+    insertArticle.run('毕业设计管理系统操作指南', '本系统支持学生、教师、管理员等多种角色协同工作...', 'news', 1, 1);
+    insertArticle.run('毕业设计（论文）撰写规范', '毕业论文应包含封面、摘要、目录、正文、参考文献等部分...', 'regulation', 1, 1);
+    insertArticle.run('毕业设计论文模板下载', '', 'download', 1, 1);
+    console.log('Seeded homepage articles');
+  }
+
+  // Teacher quotas
+  const quotaCount = db.prepare('SELECT COUNT(*) as c FROM teacher_quotas').get();
+  if (quotaCount.c === 0) {
+    const insertQuota = db.prepare('INSERT OR IGNORE INTO teacher_quotas (teacher_id, max_topics, max_students, year, updated_by) VALUES (?, ?, ?, ?, ?)');
+    insertQuota.run(2, 5, 8, '2026', 1);
+    insertQuota.run(3, 5, 8, '2026', 1);
+    insertQuota.run(4, 5, 8, '2026', 1);
+    insertQuota.run(5, 5, 8, '2026', 1);
+    insertQuota.run(6, 5, 8, '2026', 1);
+    console.log('Seeded teacher quotas');
+  }
 }
 
 export default db;

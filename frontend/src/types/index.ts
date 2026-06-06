@@ -10,6 +10,8 @@ export interface User {
   account_status?: 'active' | 'inactive' | 'locked';
   last_login?: string;
   locked_reason?: string;
+  class_id?: number;
+  class_name?: string;
   created_at: string;
 }
 
@@ -65,10 +67,14 @@ export interface Topic {
   max_students: number;
   teacher_id: number;
   teacher_name?: string;
+  co_teacher_name?: string;
   status: 'pending' | 'approved' | 'rejected' | 'archived';
   reject_reason: string;
   year: string;
   selected_count?: number;
+  assignment_mode?: 'open' | 'blind' | 'assigned';
+  assigned_student_id?: number;
+  co_teacher_id?: number;
   created_at: string;
 }
 
@@ -202,4 +208,131 @@ export interface DashboardData {
   pendingTopics?: number;
   gradeDist?: Record<string, number>;
   processData?: Array<{ step: string; completed: number; remaining: number }>;
+}
+
+export interface College {
+  id: number;
+  name: string;
+  code: string;
+  majors?: Major[];
+  created_at: string;
+}
+
+export interface Major {
+  id: number;
+  name: string;
+  code: string;
+  college_id: number;
+  classes?: Class[];
+  created_at: string;
+}
+
+export interface Class {
+  id: number;
+  name: string;
+  major_id: number;
+  grade: string;
+  created_at: string;
+}
+
+export interface ForeignTranslation {
+  id: number;
+  topic_id: number;
+  student_id: number;
+  teacher_id: number;
+  original_title: string;
+  original_file_url: string;
+  translated_content: string;
+  translated_file_url: string;
+  source_language: string;
+  word_count: number;
+  status: 'draft' | 'submitted' | 'reviewing' | 'approved' | 'rejected';
+  teacher_feedback: string;
+  student_name?: string;
+  teacher_name?: string;
+  title?: string;
+  submitted_at: string;
+  reviewed_at: string;
+  created_at: string;
+}
+
+export interface ScoringCriteria {
+  id: number;
+  name: string;
+  criteria_json: string;
+  is_active: number;
+  created_by: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface HomepageArticle {
+  id: number;
+  title: string;
+  content: string;
+  category: 'news' | 'regulation' | 'notice' | 'download';
+  file_url: string;
+  is_published: number;
+  created_by: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ExcellentRecommendation {
+  id: number;
+  type: 'paper' | 'teacher';
+  topic_id: number;
+  student_id: number;
+  teacher_id: number;
+  reason: string;
+  status: 'pending' | 'approved' | 'rejected';
+  college_quota: number;
+  submitted_by: number;
+  reviewed_by: number;
+  review_comment: string;
+  student_name?: string;
+  teacher_name?: string;
+  title?: string;
+  created_at: string;
+}
+
+export interface OffCampusApplication {
+  id: number;
+  student_id: number;
+  company_name: string;
+  company_address: string;
+  supervisor_name: string;
+  supervisor_phone: string;
+  topic_title: string;
+  reason: string;
+  attachment_url: string;
+  status: 'pending' | 'approved' | 'rejected';
+  reviewed_by: number;
+  review_comment: string;
+  student_name?: string;
+  created_at: string;
+}
+
+export interface SamplingAssignment {
+  id: number;
+  thesis_id: number;
+  reviewer_id: number;
+  college_id: number;
+  status: 'assigned' | 'reviewing' | 'completed';
+  review_result: string;
+  student_name?: string;
+  reviewer_name?: string;
+  title?: string;
+  created_at: string;
+}
+
+export interface TeacherQuota {
+  id: number;
+  teacher_id: number;
+  max_topics: number;
+  max_students: number;
+  year: string;
+  updated_by: number;
+  updated_at: string;
+  teacher_name?: string;
 }

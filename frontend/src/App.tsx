@@ -20,6 +20,8 @@ import { TeachingSecretaryPanel } from './pages/TeachingSecretaryPanel';
 import { TeachingDeanPanel } from './pages/TeachingDeanPanel';
 import { MajorLeaderPanel } from './pages/MajorLeaderPanel';
 import { ForeignTranslation } from './pages/ForeignTranslation';
+import { OffCampusApplication } from './pages/OffCampusApplication';
+import { StudentMaterialPrint } from './pages/StudentMaterialPrint';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
@@ -67,6 +69,8 @@ export default function App() {
         <Route path="/teaching-dean" element={<AdminRoute><TeachingDeanPanel /></AdminRoute>} />
         <Route path="/major-leader" element={<AdminRoute><MajorLeaderPanel /></AdminRoute>} />
         <Route path="/foreign-translation" element={<ForeignTranslation />} />
+        <Route path="/off-campus" element={<OffCampusApplication />} />
+        <Route path="/material-print" element={<StudentMaterialPrint />} />
       </Route>
     </Routes>
   );
